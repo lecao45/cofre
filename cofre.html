@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cofre Virtual</title>
+<style>
+  :root{
+    --bg:#0f1720;
+    --card:#0b1220;
+    --accent:#ffb86b;
+    --accent-2:#7ee787;
+    --glass: rgba(255,255,255,0.04);
+    --text:#e6eef8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;
+    background: radial-gradient(ellipse at 20% 10%, #071028 0%, var(--bg) 40%), linear-gradient(180deg,#071028 0%, #08111b 100%);
+    color:var(--text);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .container{
+    width:980px;
+    max-width:100%;
+    display:grid;
+    grid-template-columns: 420px 1fr;
+    gap:24px;
+  }
+
+  /* Cofre visual */
+  .vault{
+    background: linear-gradient(180deg,#0b1728,#071225);
+    border-radius:12px;
+    padding:22px;
+    box-shadow: 0 8px 30px rgba(2,8,23,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+  .vault-header{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-bottom:16px;
+  }
+  .dial{
+    width:96px;height:96px;border-radius:50%;
+    background: radial-gradient(circle at 30% 30%, #ced9e6 0%, #9aa9c6 18%, #5d6e86 40%, #2e3a4a 100%);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow: inset 0 -6px 14px rgba(0,0,0,0.35), 0 6px 20px rgba(0,0,0,0.5);
+    position:relative;
+    transition: transform 800ms cubic-bezier(.2,.8,.2,1);
+  }
+  .dial.open{
+    transform: rotate(-140deg) scale(1.04);
+    box-shadow: inset 0 -6px 8px rgba(0,0,0,0.2), 0 18px 36px rgba(0,0,0,0.6);
+  }
+  .dial .knob{
+    width:14px;height:14px;border-radius:50%;
+    background:#1b2330; box-shadow: 0 1px 0 rgba(255,255,255,0.03);
+  }
+  .vault-title{ font-size:16px; color:var(--accent-2); }
+  .vault-desc{ font-size:13px; color:#9fb0c7; margin-top:6px; }
+
+  .controls{
+    margin-top:12px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  input[type="password"], input[type="text"]{
+    width:100%;
+    padding:10px 12px;
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.04);
+    background:var(--glass);
+    color:var(--text);
+    outline:none;
+  }
+  button{
+    cursor:pointer;
+    padding:10px 12px;
+    border-radius:8px;
+    border:0;
+    background:linear-gradient(90deg,var(--accent),#ff9a4e);
+    color:#081022;
+    font-weight:600;
+  }
+  .ghost{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.06);
+    color:var(--text);
+  }
+  .small{
+    padding:8px 10px; font-size:14px;
+  }
+  .status{
+    margin-top:10px;
+    font-size:13px;
+    color:#bcd9ff;
+  }
+  .danger{ color:#ff7b7b; }
+  .success{ color:var(--accent-2); }
+
+  /* Conteúdo do cofre */
+  .content-card{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    padding:22px;
+    border-radius:12px;
+    box-shadow: 0 6px 30px rgba(1,6,20,0.5);
+    min-height:260px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .content-inner{
+    flex:1;
+    display:flex;align-items:center;justify-content:center;
+    color:#bcd9ff;
+  }
+
+  .meta{
+    font-size:13px;color:#8fa7c6;
+  }
+
+  footer.note{
+    font-size:12px;
+    color:#8aa0bf;
+    margin-top:8px;
+  }
+  .row{display:flex;gap:8px;align-items:center}
+
+  .locked-overlay{
+    background: rgba(0,0,0,0.4);
+    position: absolute;
+    inset:0;border-radius:12px;
+    display:flex;align-items:center;justify-content:center;
+    color: #fff;font-weight:700;font-size:18px;
+  }
+
+  @media (max-width:880px){
+    .container{grid-template-columns:1fr; padding:8px}
+    .dial{width:76px;height:76px}
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="vault" id="vault">
+      <div class="vault-header">
+        <div class="dial" id="dial" title="Cofre">
+          <div class="knob"></div>
+        </div>
+        <div>
+          <div class="vault-title">Cofre Virtual</div>
+          <div class="vault-desc">Proteja seus segredos — abre apenas com a senha correta.</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <!-- Setar senha inicial -->
+        <div id="setupBox">
+          <label class="meta">Criar senha do cofre</label>
+          <input id="newPwd" type="password" placeholder="Nova senha"/>
+          <input id="confirmPwd" type="password" placeholder="Confirmar senha"/>
+          <div class="row">
+            <button id="btnCreate" class="small">Criar Cofre</button>
+            <button id="btnClear" class="small ghost">Limpar</button>
+          </div>
+          <div id="setupMsg" class="status"></div>
+        </div>
+
+        <!-- Abrir cofre -->
+        <div id="unlockBox" style="display:none">
+          <label class="meta">Abrir cofre</label>
+          <input id="attemptPwd" type="password" placeholder="Digite a senha"/>
+          <div class="row">
+            <button id="btnOpen" class="small">Abrir Cofre</button>
+            <button id="btnChange" class="small ghost">Trocar senha</button>
+          </div>
+          <div id="unlockMsg" class="status"></div>
+        </div>
+
+        <!-- Trocar senha -->
+        <div id="changeBox" style="display:none">
+          <label class="meta">Trocar senha (insira a atual)</label>
+          <input id="currentPwd" type="password" placeholder="Senha atual"/>
+          <input id="newPwd2" type="password" placeholder="Nova senha"/>
+          <input id="confirmPwd2" type="password" placeholder="Confirmar nova senha"/>
+          <div class="row">
+            <button id="btnApplyChange" class="small">Aplicar</button>
+            <button id="btnCancelChange" class="small ghost">Cancelar</button>
+          </div>
+          <div id="changeMsg" class="status"></div>
+        </div>
+
+        <div class="meta">Tentativas restantes: <span id="tries">—</span></div>
+      </div>
+    </div>
+
+    <div class="content-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:18px">Conteúdo do Cofre</div>
+          <div class="meta">Somente visível quando o cofre estiver aberto</div>
+        </div>
+        <div id="lockState" class="meta">Estado: <strong id="stateText">Fechado</strong></div>
+      </div>
+
+      <div class="content-inner" id="contentInner">
+        <div id="vaultBody">
+          <p style="text-align:center;max-width:360px;color:#9fb0c7">
+            O cofre está fechado. Insira a senha no painel à esquerda para abrir.
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <div class="meta">Dicas:</div>
+        <ul style="color:#9fb0c7;margin:8px 0 0 18px">
+          <li>Senha é preservada localmente (no seu navegador) em forma de hash com salt.</li>
+          <li>Se você limpar dados do navegador (cache/localStorage), a senha será perdida.</li>
+          <li>Recomenda-se não usar senhas reais sensíveis em demos locais.</li>
+        </ul>
+        <footer class="note">Feito com Web Crypto API — segurança adequada para uso local/educacional.</footer>
+      </div>
+    </div>
+  </div>
+
+<script>
+/*
+  Cofre virtual - client-side
+  Funcionalidades:
+  - Criar senha (gera salt + SHA-256(salt + senha)), salva em localStorage
+  - Abrir cofre comparando hash
+  - Trocar senha (requer senha atual)
+  - Contador de tentativas (3) com bloqueio temporário
+  - Animação de "abertura" do dial
+*/
+
+const $ = id => document.getElementById(id);
+
+// Storage keys
+const KEY_HASH = 'vault_hash_v1';
+const KEY_SALT = 'vault_salt_v1';
+const KEY_TRIES = 'vault_tries_v1';
+const LOCKOUT_SEC = 30;
+const MAX_TRIES = 3;
+
+let lockoutUntil = 0;
+
+function bytesToHex(buffer){
+  const bytes = new Uint8Array(buffer);
+  return Array.from(bytes).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+async function hashSalted(saltHex, pwd){
+  // saltHex is hex string
+  const enc = new TextEncoder();
+  const salt = hexToBytes(saltHex);
+  const data = new Uint8Array(salt.length + enc.encode(pwd).length);
+  data.set(salt,0);
+  data.set(enc.encode(pwd), salt.length);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return bytesToHex(digest);
+}
+
+function hexToBytes(hex){
+  if(hex.length % 2 !== 0) throw new Error('hex length invalid');
+  const out = new Uint8Array(hex.length/2);
+  for(let i=0;i<out.length;i++){
+    out[i] = parseInt(hex.substr(i*2,2),16);
+  }
+  return out;
+}
+
+function genSaltHex(len = 16){
+  // len bytes -> hex length 2*len
+  const arr = new Uint8Array(len);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// UI elements
+const dial = $('dial');
+const setupBox = $('setupBox');
+const unlockBox = $('unlockBox');
+const changeBox = $('changeBox');
+const setupMsg = $('setupMsg');
+const unlockMsg = $('unlockMsg');
+const changeMsg = $('changeMsg');
+const triesEl = $('tries');
+const stateText = $('stateText');
+const contentInner = $('contentInner');
+
+function updateTriesDisplay(){
+  const v = Number(localStorage.getItem(KEY_TRIES) || MAX_TRIES);
+  triesEl.textContent = v;
+}
+
+function setMessage(el, text, cls=''){
+  el.textContent = text;
+  el.className = text ? `status ${cls}` : 'status';
+}
+
+function setState(open){
+  if(open){
+    dial.classList.add('open');
+    stateText.textContent = 'Aberto';
+    stateText.style.color = 'var(--accent-2)';
+    contentInner.innerHTML = `<div style="text-align:center">
+      <h3 style="margin:0 0 8px;color:var(--accent-2)">Cofre Aberto</h3>
+      <p style="color:#dfefff;max-width:560px">Aqui vão os seus segredos. (Exemplo) <br/><strong>Ex.:</strong> senha-super-secreta.txt — "Não usar senhas reais em demos".</p>
+    </div>`;
+  } else {
+    dial.classList.remove('open');
+    stateText.textContent = 'Fechado';
+    stateText.style.color = '';
+    contentInner.innerHTML = `<div id="vaultBody"><p style="text-align:center;max-width:360px;color:#9fb0c7">O cofre está fechado. Insira a senha no painel à esquerda para abrir.</p></div>`;
+  }
+}
+
+// Initialize on load
+(function init(){
+  updateTriesDisplay();
+  if(localStorage.getItem(KEY_HASH) && localStorage.getItem(KEY_SALT)){
+    // cofre já criado
+    setupBox.style.display = 'none';
+    unlockBox.style.display = '';
+    changeBox.style.display = 'none';
+  } else {
+    // mostrar criação
+    setupBox.style.display = '';
+    unlockBox.style.display = 'none';
+    changeBox.style.display = 'none';
+  }
+})();
+
+// Create cofre
+$('btnCreate').addEventListener('click', async ()=>{
+  setMessage(setupMsg,'','');
+  const p1 = $('newPwd').value;
+  const p2 = $('confirmPwd').value;
+  if(!p1 || !p2){ setMessage(setupMsg,'Preencha ambos os campos.','danger'); return; }
+  if(p1 !== p2){ setMessage(setupMsg,'As senhas não conferem.','danger'); return; }
+  if(p1.length < 4){ setMessage(setupMsg,'Use ao menos 4 caracteres.','danger'); return; }
+
+  const salt = genSaltHex(16);
+  const h = await hashSalted(salt, p1);
+  localStorage.setItem(KEY_SALT, salt);
+  localStorage.setItem(KEY_HASH, h);
+  localStorage.setItem(KEY_TRIES, MAX_TRIES);
+  updateTriesDisplay();
+  setMessage(setupMsg,'Cofre criado com sucesso!','success');
+  // alternar UI
+  setupBox.style.display='none';
+  unlockBox.style.display='';
+  $('newPwd').value=''; $('confirmPwd').value='';
+});
+
+// Clear fields
+$('btnClear').addEventListener('click', ()=>{
+  $('newPwd').value=''; $('confirmPwd').value='';
+  setMessage(setupMsg,'','');
+});
+
+// Attempt open
+$('btnOpen').addEventListener('click', async ()=>{
+  setMessage(unlockMsg,'','');
+  const now = Date.now();
+  if(lockoutUntil && now < lockoutUntil){
+    const sec = Math.ceil((lockoutUntil - now)/1000);
+    setMessage(unlockMsg,`Bloqueado por ${sec} s. Tente depois.`, 'danger');
+    return;
+  }
+  const attempt = $('attemptPwd').value;
+  if(!attempt){ setMessage(unlockMsg,'Digite a senha.','danger'); return; }
+  const salt = localStorage.getItem(KEY_SALT);
+  const stored = localStorage.getItem(KEY_HASH);
+  if(!salt || !stored){ setMessage(unlockMsg,'Cofre não encontrado. Crie um novo.','danger'); return; }
+
+  const h = await hashSalted(salt, attempt);
+  if(h === stored){
+    // sucesso
+    localStorage.setItem(KEY_TRIES, MAX_TRIES);
+    updateTriesDisplay();
+    setMessage(unlockMsg,'Senha correta! Cofre aberto.','success');
+    setState(true);
+    $('attemptPwd').value='';
+    // esconder msg de unlock depois de um tempo
+    setTimeout(()=> setMessage(unlockMsg,'',''), 3000);
+  } else {
+    // falha
+    let tries = Number(localStorage.getItem(KEY_TRIES) || MAX_TRIES);
+    tries = Math.max(0, tries - 1);
+    localStorage.setItem(KEY_TRIES, tries);
+    updateTriesDisplay();
+    if(tries <= 0){
+      lockoutUntil = Date.now() + LOCKOUT_SEC*1000;
+      setMessage(unlockMsg,`Senha incorreta. Bloqueado por ${LOCKOUT_SEC} segundos.`, 'danger');
+      // reset tries after lockout
+      setTimeout(()=>{ localStorage.setItem(KEY_TRIES, MAX_TRIES); updateTriesDisplay(); lockoutUntil=0; }, LOCKOUT_SEC*1000);
+    } else {
+      setMessage(unlockMsg,`Senha incorreta. Restam ${tries} tentativa(s).`,'danger');
+    }
+  }
+});
+
+// Change password sequence: show change UI
+$('btnChange').addEventListener('click', ()=>{
+  changeBox.style.display=''; unlockBox.style.display='none';
+  setMessage(changeMsg,'','');
+});
+
+$('btnCancelChange').addEventListener('click', ()=>{
+  changeBox.style.display='none'; unlockBox.style.display='';
+  setMessage(changeMsg,'','');
+});
+
+// Apply change
+$('btnApplyChange').addEventListener('click', async ()=>{
+  setMessage(changeMsg,'','');
+  const current = $('currentPwd').value;
+  const np = $('newPwd2').value;
+  const cp = $('confirmPwd2').value;
+  if(!current || !np || !cp){ setMessage(changeMsg,'Preencha todos os campos.','danger'); return; }
+  if(np !== cp){ setMessage(changeMsg,'Nova senha e confirmação não conferem.','danger'); return; }
+  if(np.length < 4){ setMessage(changeMsg,'Use ao menos 4 caracteres na nova senha.','danger'); return; }
+
+  const salt = localStorage.getItem(KEY_SALT);
+  const stored = localStorage.getItem(KEY_HASH);
+  if(!salt || !stored){ setMessage(changeMsg,'Cofre não encontrado.','danger'); return; }
+
+  const hcur = await hashSalted(salt, current);
+  if(hcur !== stored){ setMessage(changeMsg,'Senha atual incorreta.','danger'); return; }
+
+  // criar novo salt e novo hash
+  const newSalt = genSaltHex(16);
+  const newHash = await hashSalted(newSalt, np);
+  localStorage.setItem(KEY_SALT, newSalt);
+  localStorage.setItem(KEY_HASH, newHash);
+  localStorage.setItem(KEY_TRIES, MAX_TRIES);
+  updateTriesDisplay();
+  setMessage(changeMsg,'Senha alterada com sucesso!','success');
+  $('currentPwd').value=''; $('newPwd2').value=''; $('confirmPwd2').value='';
+  // voltar para unlock
+  setTimeout(()=>{ changeBox.style.display='none'; unlockBox.style.display=''; setMessage(changeMsg,'',''); }, 900);
+});
+
+// Clicking dial when open closes it
+dial.addEventListener('click', ()=>{
+  const opened = dial.classList.contains('open');
+  if(opened){
+    setState(false);
+  } else {
+    // show hint
+    setMessage(unlockMsg,'Use o painel para abrir o cofre.','');
+  }
+});
+
+// optionally allow pressing Enter to submit open
+$('attemptPwd').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ $('btnOpen').click(); }});
+$('newPwd').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ $('btnCreate').click(); }});
+$('currentPwd').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ $('btnApplyChange').click(); }});
+</script>
+</body>
+</html>
